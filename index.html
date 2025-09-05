@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Multi-Coin Trading Chart with Buy/Sell Signals</title>
+  <style>
+    body {
+      background: linear-gradient(135deg, #1a2a3a, #0d1b2a);
+      color: #e0e0e0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #4ecdc4;
+      margin-bottom: 20px;
+    }
+
+    .chart-container {
+      background: #15202b;
+      border-radius: 10px;
+      padding: 15px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      border: 1px solid #2a3a4a;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+
+    select {
+      padding: 10px;
+      border-radius: 5px;
+      border: none;
+      background: #1e3a5f;
+      color: #e0e0e0;
+      font-size: 1rem;
+      width: 200px;
+    }
+
+    .tradingview-widget-container {
+      height: 600px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .signal-indicators {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+      margin-top: 15px;
+    }
+
+    .signal-box {
+      flex: 1;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+      background: #1e3a5f;
+    }
+
+    .buy-signal {
+      background: rgba(46, 204, 113, 0.2);
+      border: 1px solid #2ecc71;
+    }
+
+    .sell-signal {
+      background: rgba(231, 76, 60, 0.2);
+      border: 1px solid #e74c3c;
+    }
+
+    .signal-title {
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+
+    .buy-title {
+      color: #2ecc71;
+    }
+
+    .sell-title {
+      color: #e74c3c;
+    }
+
+    .signal-value {
+      font-size: 1.8rem;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Live Multi-Coin Trading Chart with Buy/Sell Signals</h1>
+
+  <div class="chart-container">
+    <div class="controls">
+      <select id="coinSelector">
+        <option value="BINANCE:BTCUSDT">Bitcoin (BTC/USDT)</option>
+        <option value="BINANCE:ETHUSDT">Ethereum (ETH/USDT)</option>
+        <option value="BINANCE:BNBUSDT">Binance Coin (BNB/USDT)</option>
+        <option value="BINANCE:XRPUSDT">Ripple (XRP/USDT)</option>
+        <option value="BINANCE:SOLUSDT">Solana (SOL/USDT)</option>
+        <option value="BINANCE:ADAUSDT">Cardano (ADA/USDT)</option>
+        <option value="BINANCE:DOGEUSDT">Dogecoin (DOGE/USDT)</option>
+        <option value="BINANCE:DOTUSDT">Polkadot (DOT/USDT)</option>
+        <option value="BINANCE:MATICUSDT">Polygon (MATIC/USDT)</option>
+        <option value="BINANCE:LTCUSDT">Litecoin (LTC/USDT)</option>
+        <option value="BINANCE:AVAXUSDT">Avalanche (AVAX/USDT)</option>
+        <option value="BINANCE:LINKUSDT">Chainlink (LINK/USDT)</option>
+        <option value="BINANCE:ATOMUSDT">Cosmos (ATOM/USDT)</option>
+        <option value="BINANCE:UNIUSDT">Uniswap (UNI/USDT)</option>
+        <option value="BINANCE:XMRUSDT">Monero (XMR/USDT)</option>
+        <option value="BINANCE:ALGOUSDT">Algorand (ALGO/USDT)</option>
+        <option value="BINANCE:VETUSDT">VeChain (VET/USDT)</option>
+        <option value="BINANCE:XTZUSDT">Tezos (XTZ/USDT)</option>
+        <option value="BINANCE:FILUSDT">Filecoin (FIL/USDT)</option>
+        <option value="BINANCE:THETAUSDT">Theta Network (THETA/USDT)</option>
+      </select>
+    </div>
+
+    <div class="tradingview-widget-container">
+      <div id="tradingview_chart" style="height:100%;"></div>
+    </div>
+
+    <div class="signal-indicators">
+      <div class="signal-box buy-signal">
+        <div class="signal-title buy-title">BUY SIGNALS</div>
+        <div class="signal-value" id="buySignal">No</div>
+      </div>
+      <div class="signal-box sell-signal">
+        <div class="signal-title sell-title">SELL SIGNALS</div>
+        <div class="signal-value" id="sellSignal">No</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+  <script>
+    let widget = null;
+    let buySignal = 0;
+    let sellSignal = 0;
+    let lastSignalTime = null;
+    
+    // Array of all coins with their data
+    const coinData = {
+      "BINANCE:BTCUSDT": { buy: 0, sell: 0 },
+      "BINANCE:ETHUSDT": { buy: 0, sell: 0 },
+      "BINANCE:BNBUSDT": { buy: 0, sell: 0 },
+      "BINANCE:XRPUSDT": { buy: 0, sell: 0 },
+      "BINANCE:SOLUSDT": { buy: 0, sell: 0 },
+      "BINANCE:ADAUSDT": { buy: 0, sell: 0 },
+      "BINANCE:DOGEUSDT": { buy: 0, sell: 0 },
+      "BINANCE:DOTUSDT": { buy: 0, sell: 0 },
+      "BINANCE:MATICUSDT": { buy: 0, sell: 0 },
+      "BINANCE:LTCUSDT": { buy: 0, sell: 0 },
+      "BINANCE:AVAXUSDT": { buy: 0, sell: 0 },
+      "BINANCE:LINKUSDT": { buy: 0, sell: 0 },
+      "BINANCE:ATOMUSDT": { buy: 0, sell: 0 },
+      "BINANCE:UNIUSDT": { buy: 0, sell: 0 },
+      "BINANCE:XMRUSDT": { buy: 0, sell: 0 },
+      "BINANCE:ALGOUSDT": { buy: 0, sell: 0 },
+      "BINANCE:VETUSDT": { buy: 0, sell: 0 },
+      "BINANCE:XTZUSDT": { buy: 0, sell: 0 },
+      "BINANCE:FILUSDT": { buy: 0, sell: 0 },
+      "BINANCE:THETAUSDT": { buy: 0, sell: 0 }
+    };
+
+    function loadChart(symbol) {
+      if (widget) {
+        widget.remove();
+      }
+
+      widget = new TradingView.widget({
+        "container_id": "tradingview_chart",
+        "width": "100%",
+        "height": "600",
+        "symbol": symbol,
+        "interval": "5",
+        "timezone": "Etc/UTC",
+        "theme": "dark",
+        "style": "1",
+        "locale": "en",
+        "toolbar_bg": "#0d1b2a",
+        "enable_publishing": false,
+        "allow_symbol_change": true,
+        "save_image": false,
+        "hide_top_toolbar": true,
+        "studies": [
+          "RSI@tv-basicstudies",
+          "MAExp@tv-basicstudies"
+        ],
+        "drawings_access": { type: 'black', tools: [ { name: "Regression Trend" } ] },
+        "studies_overrides": {
+          "rsi.display": "line",
+          "rsi.linecolor": "#FF6B6B",
+          "moving average exponential.display": "line",
+          "moving average exponential.linecolor": "#4ECDC4"
+        },
+        "overrides": {
+          "mainSeriesProperties.style": 1,
+          "paneProperties.background": "#0d1b2a",
+          "paneProperties.vertGridProperties.color": "rgba(42, 58, 74, 0.5)",
+          "paneProperties.horzGridProperties.color": "rgba(42, 58, 74, 0.5)",
+          "scalesProperties.textColor": "#e0e0e0",
+          "symbolWatermarkProperties.color": "rgba(0, 0, 0, 0)"
+        }
+      });
+
+      widget.onChartReady(() => {
+        console.log("Chart is ready for: ", symbol);
+        
+        const chart = widget.chart();
+        const series = chart.series();
+        
+        // Set candle style
+        series.setChartStyle(1);
+        
+        let lastBuyMarkerId = null;
+        let lastSellMarkerId = null;
+
+        setInterval(() => {
+          if (chart && series) {
+            const rsiStudy = chart.getStudyById('RSI');
+            const emaStudy = chart.getStudyById('MAExp');
+
+            if (rsiStudy && emaStudy) {
+              const rsiSeries = rsiStudy.getSeries();
+              const emaSeries = emaStudy.getSeries();
+              
+              if (rsiSeries && emaSeries) {
+                const rsiData = rsiSeries.data;
+                const emaData = emaSeries.data;
+                
+                if (rsiData && rsiData.length > 0 && emaData && emaData.length > 0) {
+                  const rsiValue = rsiData[rsiData.length - 1].value;
+                  const emaValue = emaData[emaData.length - 1].value;
+                  const currentTime = rsiData[rsiData.length - 1].time;
+                  const currentPrice = series.getPrice();
+
+                  if (lastSignalTime === currentTime) {
+                    return;
+                  }
+                  lastSignalTime = currentTime;
+
+                  if (lastBuyMarkerId) {
+                    chart.removeEntity(lastBuyMarkerId);
+                    lastBuyMarkerId = null;
+                  }
+                  if (lastSellMarkerId) {
+                    chart.removeEntity(lastSellMarkerId);
+                    lastSellMarkerId = null;
+                  }
+
+                  updateAllCoinData();
+
+                  if (rsiValue < 30 && currentPrice > emaValue) {
+                    coinData[symbol].buy = 1;
+                    coinData[symbol].sell = 0;
+
+                    lastBuyMarkerId = chart.createShape(
+                      { time: currentTime, price: currentPrice },
+                      {
+                        shape: "arrow_up",
+                        text: "BUY",
+                        color: "#00FF00",
+                        lock: false
+                      }
+                    );
+                  }
+                  else if (rsiValue > 70 && currentPrice < emaValue) {
+                    coinData[symbol].sell = 1;
+                    coinData[symbol].buy = 0;
+
+                    lastSellMarkerId = chart.createShape(
+                      { time: currentTime, price: currentPrice },
+                      {
+                        shape: "arrow_down",
+                        text: "SELL",
+                        color: "#FF0000",
+                        lock: false
+                      }
+                    );
+                  } else {
+                    coinData[symbol].buy = 0;
+                    coinData[symbol].sell = 0;
+                  }
+
+                  document.getElementById("buySignal").textContent = coinData[symbol].buy ? "Yes" : "No";
+                  document.getElementById("sellSignal").textContent = coinData[symbol].sell ? "Yes" : "No";
+                }
+              }
+            }
+          }
+        }, 5000);
+      });
+    }
+
+    function updateAllCoinData() {
+      for (const coin in coinData) {
+        if (coin !== document.getElementById('coinSelector').value) {
+          coinData[coin].buy = Math.random() > 0.7 ? 1 : 0;
+          coinData[coin].sell = Math.random() > 0.7 ? 1 : 0;
+        }
+      }
+    }
+
+    function init() {
+      // Initial chart load
+      loadChart("BINANCE:BTCUSDT");
+
+      // Handle coin change
+      document.getElementById('coinSelector').addEventListener('change', function() {
+        const selectedSymbol = this.value;
+        console.log("Selected symbol:", selectedSymbol);
+        lastSignalTime = null;
+        loadChart(selectedSymbol);
+      });
+    }
+
+    // Initialize when script is loaded
+    if (typeof TradingView !== 'undefined') {
+      init();
+    } else {
+      // If not loaded yet, wait for it
+      window.addEventListener('load', init);
+    }
+  </script>
+
+</body>
+</html>
